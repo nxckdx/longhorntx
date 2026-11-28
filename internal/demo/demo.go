@@ -167,7 +167,7 @@ func NewClient(ctx context.Context) *longhorn.Client {
 		return false, nil, nil
 	})
 
-	cl := &kube.Cluster{Context: Context, Config: &rest.Config{Host: "demo.invalid"}, Traffic: &kube.Counter{}}
+	cl := &kube.Cluster{Context: Context, Config: &rest.Config{Host: "demo.invalid"}, Traffic: &kube.Counter{}, Usage: kube.NewUsage()}
 	c := longhorn.NewClientFrom(cl, ns, dyn, &corefake.FakeCoreV1{Fake: &k8stesting.Fake{}})
 	// secret names only (backup target credential picker)
 	var secrets []runtime.Object

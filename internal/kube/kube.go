@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"sort"
 	"strconv"
@@ -60,6 +61,8 @@ type Cluster struct {
 	Context string
 	Config  *rest.Config
 	Traffic *Counter
+	// Usage: the same traffic by resource and verb (response bodies).
+	Usage *Usage
 }
 
 // Connect builds a rest.Config for the selected context. All TCP connections
@@ -115,7 +118,9 @@ func wrap(name string, cfg *rest.Config) *Cluster {
 		}
 		return &countingConn{Conn: c, ctr: ctr}, nil
 	}
-	return &Cluster{Context: name, Config: cfg, Traffic: ctr}
+	u := NewUsage()
+	cfg.Wrap(func(rt http.RoundTripper) http.RoundTripper { return &usageRT{next: rt, u: u} })
+	return &Cluster{Context: name, Config: cfg, Traffic: ctr, Usage: u}
 }
 
 // Counter tracks bytes on the wire (after TLS, i.e. what your LTE stick sees,

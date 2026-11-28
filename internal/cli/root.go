@@ -17,6 +17,7 @@ import (
 
 	"github.com/nxckdx/longhorntx/internal/config"
 	"github.com/nxckdx/longhorntx/internal/demo"
+	"github.com/nxckdx/longhorntx/internal/format"
 	"github.com/nxckdx/longhorntx/internal/kube"
 	"github.com/nxckdx/longhorntx/internal/longhorn"
 	"github.com/nxckdx/longhorntx/internal/tui"
@@ -123,7 +124,38 @@ func (g *globals) reportTraffic(c *longhorn.Client) {
 	if g.verbose {
 		t := c.Cluster.Traffic
 		fmt.Fprintf(os.Stderr, "traffic: %d B received, %d B sent\n", t.RX(), t.TX())
+		if c.Cluster.Usage != nil {
+			printUsage(os.Stderr, c.Cluster.Usage.Snapshot(), t.RX())
+		}
 	}
+}
+
+// printUsage: what the received bytes were for (response bodies per
+// resource and verb; the rest is TLS, headers and framing).
+func printUsage(w io.Writer, us []kube.UsageEntry, rx int64) {
+	if len(us) == 0 {
+		return
+	}
+	var body int64
+	for _, u := range us {
+		body += u.Bytes
+	}
+	tw := newTab(w)
+	fmt.Fprintln(tw, "  RESOURCE\tVERB\tREQUESTS\tRECEIVED\tSHARE")
+	for _, u := range us {
+		fmt.Fprintf(tw, "  %s\t%s\t%d\t%s\t%s\n", u.Resource, u.Verb, u.Requests, format.Bytes(u.Bytes), share(u.Bytes, rx))
+	}
+	if rx > body {
+		fmt.Fprintf(tw, "  (TLS, headers, framing)\t\t\t%s\t%s\n", format.Bytes(rx-body), share(rx-body, rx))
+	}
+	_ = tw.Flush()
+}
+
+func share(n, total int64) string {
+	if total <= 0 {
+		return "-"
+	}
+	return fmt.Sprintf("%.0f %%", float64(n)*100/float64(total))
 }
 
 func NewRoot() *cobra.Command {

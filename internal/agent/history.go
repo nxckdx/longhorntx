@@ -47,9 +47,13 @@ func volumeEvents(old, new *longhorn.Volume, now time.Time) []longhorn.HistoryEv
 // replicaEvents: a rebuild started (a new replica of a volume that existed
 // before), finished (healthyAt set, with the duration), a replica failed.
 func replicaEvents(old, new *longhorn.Replica, vol *longhorn.Volume, now time.Time) []longhorn.HistoryEvent {
-	where := new.Spec.NodeID
-	if new.Spec.DiskPath != "" {
-		where += ":" + new.Spec.DiskPath
+	node, disk := new.Spec.NodeID, new.Spec.DiskPath
+	if node == "" && old != nil { // failed and taken off its node
+		node, disk = old.Spec.NodeID, old.Spec.DiskPath
+	}
+	where := node
+	if disk != "" {
+		where += ":" + disk
 	}
 	// replicas created with the volume are not rebuilds – unless they failed
 	// later and are rebuilt in place (Longhorn reuses a replica after a node
@@ -83,7 +87,11 @@ func replicaEvents(old, new *longhorn.Replica, vol *longhorn.Volume, now time.Ti
 		out = append(out, e)
 	}
 	if old != nil && old.Spec.FailedAt == "" && new.Spec.FailedAt != "" {
-		out = append(out, longhorn.HistoryEvent{At: now, Kind: longhorn.HistReplicaFailed, Text: "replica on " + where + " failed"})
+		text := "replica on " + where + " failed"
+		if node == "" {
+			text = "a replica that was never placed on a node failed"
+		}
+		out = append(out, longhorn.HistoryEvent{At: now, Kind: longhorn.HistReplicaFailed, Text: text, Node: node})
 	}
 	return out
 }

@@ -52,8 +52,19 @@ func TestHistoryDetection(t *testing.T) {
 	}
 	failed := done
 	failed.Spec.FailedAt = now.UTC().Format(time.RFC3339)
-	if ev := replicaEvents(&done, &failed, v, now); len(ev) != 1 || ev[0].Kind != longhorn.HistReplicaFailed {
+	if ev := replicaEvents(&done, &failed, v, now); len(ev) != 1 || ev[0].Kind != longhorn.HistReplicaFailed || ev[0].Node != "n1" {
 		t.Errorf("replica failed: %+v", ev)
+	}
+	// taken off its node when it failed: the old node; never placed: said so
+	off := failed
+	off.Spec.NodeID, off.Spec.DiskPath = "", ""
+	if ev := replicaEvents(&done, &off, v, now); len(ev) != 1 || ev[0].Node != "n1" || ev[0].Text != "replica on n1:/var/lib/longhorn/ failed" {
+		t.Errorf("failed off its node: %+v", ev)
+	}
+	never := unscheduled
+	never.Spec.FailedAt = now.UTC().Format(time.RFC3339)
+	if ev := replicaEvents(&unscheduled, &never, v, now); len(ev) != 1 || ev[0].Node != "" || !strings.Contains(ev[0].Text, "never placed") {
+		t.Errorf("never placed: %+v", ev)
 	}
 
 	b := &longhorn.Backup{}

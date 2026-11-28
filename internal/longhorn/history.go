@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -66,6 +67,21 @@ type HistoryEvent struct {
 	Took   time.Duration `json:"took,omitempty"`
 	Volume string        `json:"volume,omitempty"` // cluster history
 	PVC    string        `json:"pvc,omitempty"`    // cluster history
+	// Node: where a replica failed (older agents only wrote it into Text).
+	Node string `json:"node,omitempty"`
+}
+
+// node of a replica-failed event: the field, or from the text of an older
+// agent ("replica on NODE:DISK failed").
+func (e HistoryEvent) node() string {
+	if e.Node != "" {
+		return e.Node
+	}
+	if rest, ok := strings.CutPrefix(e.Text, "replica on "); ok {
+		n, _, _ := strings.Cut(strings.TrimSuffix(rest, " failed"), ":")
+		return strings.TrimSpace(n)
+	}
+	return ""
 }
 
 // Notable: goes into the cluster history as well.
@@ -177,23 +193,76 @@ func (c *Client) History(ctx context.Context, name string) ([]HistoryEvent, erro
 // HistoryChecks reads the cluster history (one GET; nothing without the
 // agent) and reports repeated trouble of the last 7 days: backups of a
 // volume failing again and again, replicas of a volume failing again and
-// again.
+// again, and nodes on which the replicas of many volumes failed together.
 func (c *Client) HistoryChecks(ctx context.Context) []Finding {
 	ev, err := c.History(ctx, ClusterHistory)
 	if err != nil {
 		return nil
 	}
+	return historyFindings(ev, time.Now())
+}
+
+// A node that restarts or drops out fails the replicas of all its volumes
+// at once: that is the node's event, not trouble of each volume. Replica
+// failures of at least massVolumes volumes on one node within massWindow
+// count as one outage of the node.
+const (
+	massWindow  = 10 * time.Minute
+	massVolumes = 3
+)
+
+func historyFindings(ev []HistoryEvent, now time.Time) []Finding {
 	type key struct{ vol, kind string }
 	n := map[key]int{}
 	label := map[string]string{}
+	var fails []HistoryEvent
 	for _, e := range ev {
-		if time.Since(e.At) > 7*24*time.Hour {
+		if now.Sub(e.At) > 7*24*time.Hour {
+			continue
+		}
+		label[e.Volume] = e.PVC
+		if e.Kind == HistReplicaFailed {
+			fails = append(fails, e)
 			continue
 		}
 		n[key{e.Volume, e.Kind}]++
-		label[e.Volume] = e.PVC
+	}
+	// outages: per node, failures sorted by time, split where the gap is
+	// longer than the window; a group with enough volumes is an outage
+	byNode := map[string][]HistoryEvent{}
+	for _, e := range fails {
+		byNode[e.node()] = append(byNode[e.node()], e)
+	}
+	outages := map[string][]int{} // node → volumes per outage
+	for node, es := range byNode {
+		sort.Slice(es, func(i, j int) bool { return es[i].At.Before(es[j].At) })
+		for i := 0; i < len(es); {
+			j, vols := i, map[string]bool{}
+			for j < len(es) && (j == i || es[j].At.Sub(es[j-1].At) <= massWindow) {
+				vols[es[j].Volume] = true
+				j++
+			}
+			if node != "" && len(vols) >= massVolumes {
+				outages[node] = append(outages[node], len(vols))
+			} else {
+				for _, e := range es[i:j] {
+					n[key{e.Volume, HistReplicaFailed}]++
+				}
+			}
+			i = j
+		}
 	}
 	var out []Finding
+	for node, groups := range outages {
+		most := slices.Max(groups)
+		times := fmt.Sprintf("%d times", len(groups))
+		if len(groups) == 1 {
+			times = "once"
+		}
+		out = append(out, Finding{Severity: SevInfo, Check: "history", Object: node,
+			Message: fmt.Sprintf("the replicas of many volumes on it failed together %s in the last 7 days (up to %d volumes) – a restart or an outage of the node", times, most),
+			Hint:    "planned maintenance is fine; otherwise look at the node (lhtx history)"})
+	}
 	for k, cnt := range n {
 		obj := label[k.vol]
 		if obj == "" {
@@ -208,5 +277,6 @@ func (c *Client) HistoryChecks(ctx context.Context) []Finding {
 				Message: fmt.Sprintf("replicas failed %d times in the last 7 days", cnt), Hint: "lhtx history " + k.vol + " – a bad disk or node?"})
 		}
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Object < out[j].Object })
 	return out
 }

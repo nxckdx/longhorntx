@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/nxckdx/longhorntx/compare/v0.8.0...v0.8.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* release binaries build again – lhtx copy runs on macOS, no more Windows builds ([d01f437](https://github.com/nxckdx/longhorntx/commit/d01f4370010376e7bdc1b8619b6bb9e73a3f02c0))
+
 ## [0.8.0](https://github.com/nxckdx/longhorntx/compare/v0.7.0...v0.8.0) (2026-11-28)
 
 

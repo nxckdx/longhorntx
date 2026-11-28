@@ -102,6 +102,7 @@ const (
 	pBackupVols
 	pBackupList
 	pMatrix
+	pTraffic
 	pJobs
 	pTargets
 	pDrain
@@ -840,6 +841,11 @@ func (m *model) handleKey(k tea.KeyPressMsg) tea.Cmd {
 			m.push(&page{kind: pMatrix})
 			return nil
 		}
+	case "$":
+		if p.kind != pTraffic && m.client != nil {
+			m.push(&page{kind: pTraffic})
+		}
+		return nil
 	case "i":
 		if p.kind == pNodes || p.kind == pDisk {
 			node := p.node
@@ -1013,6 +1019,8 @@ func (m *model) listHeight() int {
 	switch p.kind {
 	case pDisk, pActivity, pSettings, pHealth, pDrain, pOrphans, pBackupVols, pBackupList, pJobs, pTargets, pPrefs:
 		h -= 2 // title + rule
+	case pTraffic:
+		h -= 3
 	case pMatrix:
 		h -= 2
 		if m.matrixNumbered(m.matrix()) {

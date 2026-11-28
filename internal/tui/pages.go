@@ -76,6 +76,8 @@ func (m *model) rowsFor(p *page) []row {
 		rows = m.orphanRows()
 	case pMatrix:
 		rows = m.matrixRows()
+	case pTraffic:
+		rows = m.trafficRows()
 	case pJobs:
 		rows = m.jobRows()
 	case pTargets:
@@ -147,6 +149,8 @@ func (m *model) colsFor(p *page) []col {
 		return m.panelCols(p)
 	case pMatrix:
 		return m.matrixCols()
+	case pTraffic:
+		return m.trafficCols()
 	case pPrefs:
 		return []col{{"SETTING", 15, 0}, {"VALUE", 0, 1}, {"FROM", 0, 2}, {"", 0, 2}}
 	case pTargets:
@@ -196,6 +200,9 @@ func (m *model) viewPage(p *page) string {
 		b.WriteString(sDim.Render(" "+strings.Repeat("─", max(m.width-2, 0))) + "\n")
 	case pMatrix:
 		b.WriteString(m.matrixTitle() + "\n")
+		b.WriteString(sDim.Render(" "+strings.Repeat("─", max(m.width-2, 0))) + "\n")
+	case pTraffic:
+		b.WriteString(m.trafficTitle() + "\n" + m.trafficTimeline() + "\n")
 		b.WriteString(sDim.Render(" "+strings.Repeat("─", max(m.width-2, 0))) + "\n")
 	case pBackupVols:
 		b.WriteString(m.backupVolsTitle() + "\n")

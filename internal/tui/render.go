@@ -121,6 +121,8 @@ func (m *model) viewFooter() string {
 		keys = [][2]string{{"n", "new"}, {"enter", "edit"}, {"s", "sync now"}, {"X", "delete"}, {"esc", "back"}, {"W", "write mode off"}}
 	case p.kind == pTargets:
 		keys = [][2]string{{"W", "write mode to change"}, {"ctrl+r", "reload"}, {"esc", "back"}}
+	case p.kind == pTraffic:
+		keys = [][2]string{{"/", "filter"}, {"esc", "back"}, {"?", "help"}}
 	case p.kind == pBackupVols:
 		keys = [][2]string{{"enter", "backups"}, {"r", "restore newest"}, {"J", "recurring jobs"}, {"t", "targets"}, {"/", "filter"}, {"ctrl+r", "reload"}, {"1-7", "views"}, {"?", "help"}}
 	case p.kind == pThemes:
@@ -423,6 +425,8 @@ func (m *model) viewHelp() string {
    q              back / quit       ?         this help
    T              choose a theme (live preview; keep: theme: NAME in the config)
    ,              lhtx settings of this context (writes ~/.config/lhtx/config.yaml)
+   $              traffic: what the bytes in the header were for (per resource
+                  and verb, rate, last hour per minute)
 
  Volume details
    s snapshots   b backups   e events   J recurring jobs   tab next panel

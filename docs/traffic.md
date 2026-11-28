@@ -117,6 +117,26 @@ resource appears as soon as its initial list has arrived:
 
 To simulate a slow link: `LHTX_THROTTLE_KBPS=50 lhtx` (limits the download).
 
+## What the bytes are for
+
+`$` in the TUI, and `-v` on every CLI command, attribute the traffic: every
+response body is counted per resource and verb (list, watch, get, patch, …)
+as it comes over the wire – gzip-compressed when the API server compressed
+it. What the header's TCP counter sees on top is TLS, HTTP headers and
+framing. The TUI page also shows open watches, the average per minute of
+the last five minutes and the last half hour per minute, so a chatty watch
+(an engine watch on a busy volume, the volume watch on a large cluster)
+stands out. Counted in the transport; it costs no request.
+
+```
+$ lhtx -v volumes
+…
+traffic: 105589 B received, 3155 B sent
+  RESOURCE                  VERB   REQUESTS   RECEIVED   SHARE
+  volumes.longhorn.io       list   1          99.9 KiB   97 %
+  (TLS, headers, framing)                     3.2 KiB    3 %
+```
+
 ## Measuring a cluster
 
 ```

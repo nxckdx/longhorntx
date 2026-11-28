@@ -23,7 +23,8 @@ also usable as kubectl plugin (`kubectl-lhtx`). User docs: README.md (short) and
 ```
 cmd/lhtx            entry point
 internal/kube       kubeconfig/contexts; rest.Config with TCP-level byte counter
-                    (LHTX_THROTTLE_KBPS simulates slow links)
+                    (LHTX_THROTTLE_KBPS simulates slow links) and usage.go: response
+                    bodies per resource/verb, per minute (TUI $, CLI -v)
 internal/longhorn   slim CRD structs (no longhorn-manager import), Client (one-shot),
                     Store (informers), joins (view.go, nodes.go, activity.go),
                     write actions (actions.go), health/drain/backup-age checks
@@ -81,7 +82,7 @@ internal/tui        Bubble Tea v2 (charm.land/*): tui.go model/update/keys,
                     panels.go detail panels, actions.go write mode/dialogs,
                     form.go multi-field form dialog, backups.go/jobs.go/targets.go/
                     restore.go backups tab pages, theme.go themes + picker,
-                    loading.go async startup, health.go tab 5
+                    loading.go async startup, health.go tab 5, traffic.go ($)
 ```
 
 ## Traffic design (why things are the way they are)

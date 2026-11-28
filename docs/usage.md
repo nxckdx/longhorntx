@@ -82,6 +82,7 @@ Write commands: [write-actions.md](write-actions.md). Freeze: [freeze.md](freeze
 | `enter` (Settings) | change value |
 | `,` | lhtx settings of the connected context: value and where it comes from; `enter` changes it for this context or all (writes `config.yaml`, comments stay, applied at once) |
 | `T` | choose a theme (live preview while moving, `enter` keeps, `esc` back; keep it for good with `theme:` in the config) |
+| `$` | traffic: what the bytes in the header were for – per resource and verb, open watches, rate and the last half hour per minute ([traffic](traffic.md#what-the-bytes-are-for)) |
 | `?` | help |
 
 Every action opens a dialog with the request: `y` applies (`Y` for

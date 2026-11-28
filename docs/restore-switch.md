@@ -84,7 +84,9 @@ removes what it created:
    (the pre-copied rest was checked before the freeze). 16 files are
    copied and compared at the same time – with many small files every
    file is a few round trips to the disk (in the lab, 80 000 small files:
-   49 s one by one, 12 s in parallel)
+   49 s one by one, 12 s in parallel). The pod may use 2 GiB of memory,
+   about 400 bytes per file: some 3 million files (a million: the final
+   pass after a pre-copy took 8 s)
 7. delete the copy pod and the temporary PV/PVC, then the switch: old PV
    to `Retain`, PVC re-created on the new volume, key guard, unfreeze
 

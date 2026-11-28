@@ -136,6 +136,12 @@ lhtx history shop/db-data          # everything about one volume
 
 In the TUI: `H` in the volume details. `lhtx agent --no-history` turns it off.
 
+`lhtx doctor` (and the Health tab) read the cluster history: a volume whose
+backups failed twice or whose replicas failed three times in 7 days is a
+warning. Replicas of three or more volumes failing on one node within 10
+minutes are a restart or outage of that node – one info for the node, not
+counted for its volumes.
+
 ### How much history is kept
 
 By count, not by time: the last **50** events per volume and the last

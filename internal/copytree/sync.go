@@ -30,7 +30,7 @@ type Fingerprint struct {
 }
 
 func fingerprintOf(st *unix.Stat_t) Fingerprint {
-	return Fingerprint{Ino: st.Ino, Ctime: st.Ctim.Nano(), Mtime: st.Mtim.Nano(), Size: st.Size, Mode: st.Mode, Nlink: uint64(st.Nlink)}
+	return Fingerprint{Ino: st.Ino, Ctime: st.Ctim.Nano(), Mtime: st.Mtim.Nano(), Size: st.Size, Mode: uint32(st.Mode), Nlink: uint64(st.Nlink)}
 }
 
 // State: the fingerprints of what the pre-copy took consistently.
@@ -169,7 +169,7 @@ func Sync(src, dst string, prev *State, o Options) (Stats, []string, error) {
 				if err := c.xattrs(p, target); err != nil {
 					return fmt.Errorf("%s: %w", rel, err)
 				}
-				if err := copyXattr(p, target, "security.capability"); err != nil && !errors.Is(err, unix.ENODATA) && !errors.Is(err, unix.ENOTSUP) {
+				if err := copyXattr(p, target, "security.capability"); err != nil && !errors.Is(err, errNoAttr) && !errors.Is(err, unix.ENOTSUP) {
 					return fmt.Errorf("%s: %w", rel, err)
 				}
 			}

@@ -76,7 +76,7 @@ All commands and TUI keys: [docs/usage.md](docs/usage.md).
 
 ## Install
 
-**Release binaries** (Linux, macOS, Windows; amd64/arm64): download the archive
+**Release binaries** (Linux, macOS; amd64/arm64): download the archive
 for your platform from the [GitHub releases](https://github.com/nxckdx/longhorntx/releases),
 put `lhtx` into your `PATH`, and for the kubectl plugin also link it as
 `kubectl-lhtx`. Update later with:

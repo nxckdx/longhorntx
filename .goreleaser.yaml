@@ -11,22 +11,16 @@ builds:
     binary: lhtx
     env:
       - CGO_ENABLED=0
-    goos: [linux, darwin, windows]
+    goos: [linux, darwin]
     goarch: [amd64, arm64]
-    ignore:
-      - goos: windows
-        goarch: arm64
     flags: [-trimpath]
     ldflags:
       - -s -w -X github.com/nxckdx/longhorntx/internal/cli.Version={{ .Version }}
 
 archives:
-  # lhtx self-update relies on these names: lhtx_<version>_<os>_<arch>.tar.gz|zip
+  # lhtx self-update relies on these names: lhtx_<version>_<os>_<arch>.tar.gz
   - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats: [tar.gz]
-    format_overrides:
-      - goos: windows
-        formats: [zip]
     files:
       - LICENSE
       - README.md

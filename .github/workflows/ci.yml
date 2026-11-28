@@ -23,6 +23,14 @@ jobs:
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
       - run: go test ./...
+      # the release builds these too (.goreleaser.yaml): platform code
+      # (internal/copytree) must build everywhere before a release tries
+      - name: cross-build release targets
+        run: |
+          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            echo "$t"; GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/lhtx
+          done
+          GOOS=darwin go vet ./...
       - name: goreleaser config
         uses: goreleaser/goreleaser-action@v6
         with:

@@ -60,7 +60,7 @@ func copyCmd() *cobra.Command {
 				if err := unix.Statfs(dst, &d); err != nil {
 					return fail(fmt.Errorf("statfs %s: %w", dst, err))
 				}
-				r.Free, r.FreeInodes = int64(d.Bavail)*d.Bsize, int64(d.Ffree)
+				r.Free, r.FreeInodes = int64(d.Bavail)*int64(d.Bsize), int64(d.Ffree)
 				f := filepath.Join(dst, ".lhtx-probe")
 				if err := os.WriteFile(f, []byte("ok"), 0o600); err != nil {
 					return fail(fmt.Errorf("the new volume is not writable: %w", err))
@@ -80,7 +80,7 @@ func copyCmd() *cobra.Command {
 			}
 			// an RWX volume's pre-copy reads over NFS (4.1: no xattrs); the
 			// copy that counts reads the block device
-			overNFS := sfs.Type == unix.NFS_SUPER_MAGIC
+			overNFS := isNFS(&sfs)
 			if overNFS && mode != "pre" {
 				return fail(fmt.Errorf("%s is NFS: extended attributes (ACLs, capabilities) cannot be read over it – only a pre-copy may read NFS", src))
 			}
@@ -130,8 +130,8 @@ func copyCmd() *cobra.Command {
 			if err := unix.Statfs(dst, &d); err != nil {
 				return fail(fmt.Errorf("statfs %s: %w", dst, err))
 			}
-			r.Used = int64(s.Blocks-s.Bfree) * s.Bsize
-			r.Free = int64(d.Bavail) * d.Bsize
+			r.Used = int64(s.Blocks-s.Bfree) * int64(s.Bsize)
+			r.Free = int64(d.Bavail) * int64(d.Bsize)
 			r.UsedInodes = int64(s.Files - s.Ffree)
 			r.FreeInodes = int64(d.Ffree)
 			r.Phase = "check"

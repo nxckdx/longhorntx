@@ -1,9 +1,3 @@
-// Package copytree copies a directory tree with everything a filesystem
-// copy must keep for an application not to notice: modes (incl. setuid),
-// owners, timestamps, hard links, symlinks, device files and FIFOs,
-// extended attributes (incl. POSIX ACLs and capabilities), and holes in
-// sparse files. It is what `lhtx copy` runs inside the copy pod of a
-// shrink, so no foreign rsync image is needed.
 package copytree
 
 import (
@@ -22,28 +16,6 @@ import (
 
 	"golang.org/x/sys/unix"
 )
-
-// Stats counts what was copied.
-type Stats struct {
-	Dirs      int64 `json:"dirs"`
-	Files     int64 `json:"files"`
-	Symlinks  int64 `json:"symlinks"`
-	Hardlinks int64 `json:"hardlinks"`
-	Special   int64 `json:"special"`
-	Bytes     int64 `json:"bytes"` // file content read (holes not counted)
-	Xattrs    int64 `json:"xattrs"`
-	// XattrsSkipped: attributes the target refused (SELinux labels under a
-	// context= mount, trusted.* without CAP_SYS_ADMIN) – see Skipped.
-	XattrsSkipped int64    `json:"xattrsSkipped,omitempty"`
-	Skipped       []string `json:"skipped,omitempty"` // first few, "path: attr: error"
-	// Dirty: entries a live copy could not take consistently (changed or
-	// vanished while copying) – the final pass copies them.
-	Dirty int64 `json:"dirty,omitempty"`
-	// Removed: entries the final pass deleted (gone from the source).
-	Removed int64 `json:"removed,omitempty"`
-	// Unchanged: entries the final pass kept from the pre-copy.
-	Unchanged int64 `json:"unchanged,omitempty"`
-}
 
 // Options: Progress is called now and then with the stats so far; Skip
 // names entries of the source root to leave out (lost+found).
@@ -301,7 +273,7 @@ func (c *copier) entry(src, dst, rel string, buf []byte) (err error) {
 		}
 		c.add(func(s *Stats) { s.Files++ })
 	case unix.S_IFCHR, unix.S_IFBLK, unix.S_IFIFO:
-		if err := unix.Mknod(dst, st.Mode, int(st.Rdev)); err != nil {
+		if err := unix.Mknod(dst, uint32(st.Mode), int(st.Rdev)); err != nil {
 			return err
 		}
 		c.add(func(s *Stats) { s.Special++ })
@@ -320,7 +292,7 @@ func (c *copier) entry(src, dst, rel string, buf []byte) (err error) {
 	if c.o.NoXattrs {
 		return nil
 	}
-	if err := copyXattr(src, dst, "security.capability"); err != nil && !errors.Is(err, unix.ENODATA) && !errors.Is(err, unix.ENOTSUP) {
+	if err := copyXattr(src, dst, "security.capability"); err != nil && !errors.Is(err, errNoAttr) && !errors.Is(err, unix.ENOTSUP) {
 		return err
 	}
 	return nil
@@ -492,7 +464,7 @@ func (c *copier) meta(dst string, st *unix.Stat_t, link bool) error {
 		}
 	}
 	if !link {
-		if err := unix.Chmod(dst, st.Mode&0o7777); err != nil {
+		if err := unix.Chmod(dst, uint32(st.Mode&0o7777)); err != nil {
 			return err
 		}
 	}
@@ -513,7 +485,7 @@ type Entry struct {
 }
 
 func entryOf(p string, st *unix.Stat_t) Entry {
-	e := Entry{Mode: st.Mode, UID: st.Uid, GID: st.Gid, Size: st.Size, MtimeNs: st.Mtim.Nano(), Nlink: uint64(st.Nlink)}
+	e := Entry{Mode: uint32(st.Mode), UID: st.Uid, GID: st.Gid, Size: st.Size, MtimeNs: st.Mtim.Nano(), Nlink: uint64(st.Nlink)}
 	switch st.Mode & unix.S_IFMT {
 	case unix.S_IFLNK:
 		e.Link, _ = os.Readlink(p)
@@ -719,7 +691,7 @@ func fileHash(p string, size int64, buf []byte) ([32]byte, error) {
 	defer f.Close()
 	// read what is on the disk, not what is still in the page cache from
 	// writing it (the caller synced: the pages are clean and can be dropped)
-	_ = unix.Fadvise(int(f.Fd()), 0, 0, unix.FADV_DONTNEED)
+	dropCache(f)
 	h := sha256.New()
 	blockHash(h, size, nil)
 	if _, err := scanData(f, size, buf, func(off int64, block []byte) error {

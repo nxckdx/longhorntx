@@ -5,7 +5,6 @@ package update
 
 import (
 	"archive/tar"
-	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -176,11 +175,7 @@ func Check(ctx context.Context, current string) (latest, url string, newer bool)
 
 // AssetName is the archive goreleaser builds for this platform.
 func AssetName(version string) string {
-	ext := "tar.gz"
-	if runtime.GOOS == "windows" {
-		ext = "zip"
-	}
-	return fmt.Sprintf("lhtx_%s_%s_%s.%s", strings.TrimPrefix(version, "v"), runtime.GOOS, runtime.GOARCH, ext)
+	return fmt.Sprintf("lhtx_%s_%s_%s.tar.gz", strings.TrimPrefix(version, "v"), runtime.GOOS, runtime.GOARCH)
 }
 
 // Install downloads the release archive for this platform, verifies its
@@ -248,25 +243,7 @@ func download(ctx context.Context, url, current string) ([]byte, error) {
 }
 
 func extract(archive []byte, name string) ([]byte, error) {
-	want := "lhtx"
-	if strings.HasSuffix(name, ".zip") {
-		want = "lhtx.exe"
-		zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
-		if err != nil {
-			return nil, err
-		}
-		for _, f := range zr.File {
-			if filepath.Base(f.Name) == want {
-				rc, err := f.Open()
-				if err != nil {
-					return nil, err
-				}
-				defer rc.Close()
-				return io.ReadAll(rc)
-			}
-		}
-		return nil, fmt.Errorf("%s not found in %s", want, name)
-	}
+	const want = "lhtx"
 	gz, err := gzip.NewReader(bytes.NewReader(archive))
 	if err != nil {
 		return nil, err
@@ -284,7 +261,7 @@ func extract(archive []byte, name string) ([]byte, error) {
 }
 
 // replace writes the new binary next to the old one and renames it over
-// it (atomic on Unix). On Windows the running exe is moved aside first.
+// it (atomic).
 func replace(exe string, bin []byte) error {
 	dir := filepath.Dir(exe)
 	tmp, err := os.CreateTemp(dir, ".lhtx-update-*")
@@ -303,14 +280,6 @@ func replace(exe string, bin []byte) error {
 	if err := os.Chmod(tmp.Name(), 0o755); err != nil {
 		os.Remove(tmp.Name())
 		return err
-	}
-	if runtime.GOOS == "windows" {
-		old := exe + ".old"
-		_ = os.Remove(old)
-		if err := os.Rename(exe, old); err != nil {
-			os.Remove(tmp.Name())
-			return err
-		}
 	}
 	if err := os.Rename(tmp.Name(), exe); err != nil {
 		os.Remove(tmp.Name())

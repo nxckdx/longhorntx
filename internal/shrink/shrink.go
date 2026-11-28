@@ -564,11 +564,15 @@ func (r *runner) podObject(role string) *unstructured.Unstructured {
 		"containers": []any{map[string]any{
 			"name": "copy", "image": p.Image, "imagePullPolicy": "IfNotPresent",
 			"args": args, "volumeMounts": mounts,
-			// the content hashes of a tree with millions of files need memory
+			// the fingerprints and content hashes of a tree need ~400 bytes
+			// per file (a million files: ~400 MiB); GOMEMLIMIT makes Go
+			// collect harder near the limit instead of being OOM-killed –
+			// enough for some 3 million files
 			"resources": map[string]any{
 				"requests": map[string]any{"cpu": "100m", "memory": "64Mi"},
 				"limits":   map[string]any{"memory": "2Gi"},
 			},
+			"env": []any{map[string]any{"name": "GOMEMLIMIT", "value": "1600MiB"}},
 		}},
 		"volumes": vols,
 	}

@@ -1,6 +1,7 @@
 package copytree
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,5 +145,33 @@ func TestSyncAddsXattrsAfterNFSPrecopy(t *testing.T) {
 	_ = unix.Setxattr(filepath.Join(dst, "f"), "user.k", []byte("w"), 0)
 	if diff, _ := Verify(src, dst, VerifyOptions{NoOwner: true}); len(diff) != 1 || !strings.Contains(diff[0], "another value") {
 		t.Errorf("verify, other value: %v", diff)
+	}
+}
+
+// Save streams its own JSON: it must read back as what json.Marshal wrote.
+func TestStateSaveFormat(t *testing.T) {
+	s := NewState()
+	s.NoXattrs = true
+	s.Entries[`a "quoted"/ü`] = Fingerprint{Ino: 1, Ctime: -2, Mtime: 3, Size: 4, Mode: 0o100644, Nlink: 2}
+	s.Entries["b"] = Fingerprint{Ino: 1 << 62}
+	p := filepath.Join(t.TempDir(), "s.json")
+	if err := s.Save(p); err != nil {
+		t.Fatal(err)
+	}
+	l, err := LoadState(p)
+	if err != nil || !l.NoXattrs || len(l.Entries) != 2 || l.Entries[`a "quoted"/ü`] != s.Entries[`a "quoted"/ü`] || l.Entries["b"] != s.Entries["b"] {
+		t.Errorf("%+v %v", l, err)
+	}
+	var std State
+	b, _ := os.ReadFile(p)
+	if err := json.Unmarshal(b, &std); err != nil || len(std.Entries) != 2 {
+		t.Errorf("not plain JSON: %v", err)
+	}
+	empty := NewState()
+	if err := empty.Save(p); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := LoadState(p); err != nil || len(l.Entries) != 0 || l.NoXattrs {
+		t.Errorf("empty: %+v %v", l, err)
 	}
 }

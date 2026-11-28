@@ -1,6 +1,7 @@
 package copytree
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -44,26 +45,54 @@ type State struct {
 func NewState() *State { return &State{Entries: map[string]Fingerprint{}} }
 
 // Save / LoadState: the state travels from the pre-copy pod to the final
-// one in a file on the target volume (left out of the copy).
+// one in a file on the target volume (left out of the copy). Save streams
+// the entries (unsorted): json.Marshal would sort millions of keys and
+// build the whole file in memory – the copy pod's memory is limited.
 func (s *State) Save(path string) error {
-	b, err := json.Marshal(s)
+	tmp := path + ".tmp"
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	w := bufio.NewWriterSize(f, 1<<20)
+	_, _ = w.WriteString(`{"entries":{`)
+	first := true
+	for rel, fp := range s.Entries {
+		k, err := json.Marshal(rel)
+		if err != nil {
+			_ = f.Close()
+			return err
+		}
+		if !first {
+			_ = w.WriteByte(',')
+		}
+		first = false
+		_, _ = w.Write(k)
+		_, _ = fmt.Fprintf(w, `:{"i":%d,"c":%d,"m":%d,"s":%d,"o":%d,"n":%d}`, fp.Ino, fp.Ctime, fp.Mtime, fp.Size, fp.Mode, fp.Nlink)
+	}
+	_ = w.WriteByte('}')
+	if s.NoXattrs {
+		_, _ = w.WriteString(`,"noXattrs":true`)
+	}
+	_ = w.WriteByte('}')
+	if err := w.Flush(); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)
 }
 
 func LoadState(path string) (*State, error) {
-	b, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
+	defer f.Close()
 	s := NewState()
-	if err := json.Unmarshal(b, s); err != nil {
+	if err := json.NewDecoder(bufio.NewReaderSize(f, 1<<20)).Decode(s); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return s, nil

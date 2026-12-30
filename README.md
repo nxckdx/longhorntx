@@ -152,6 +152,11 @@ parses flags like `--context`.
 - [Traffic](docs/traffic.md) – measurements and how lhtx keeps the traffic low
 - [Development](docs/development.md) – build, test lab, releases, layout, data model, roadmap
 
+## Support
+
+If lhtx saves you time or bandwidth, you can buy me a coffee on
+[Ko-fi](https://ko-fi.com/nxckdx). Thank you!
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

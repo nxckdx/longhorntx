@@ -94,7 +94,7 @@
             };
 
           default = lhtx;
-        } // nixpkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
+        } // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           # local test cluster: nix run .#lab -- start (see nix/lab)
           lab = (import ./nix/lab { inherit nixpkgs system; lhtx = self.packages.${system}.lhtx; }).script;
         });
@@ -123,7 +123,7 @@
               gotools
               kubectl
               pv # traffic measurements, see README
-            ] ++ nixpkgs.lib.optional pkgs.stdenv.isLinux self.packages.${system}.lab;
+            ] ++ nixpkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux self.packages.${system}.lab;
           };
         });
     };
